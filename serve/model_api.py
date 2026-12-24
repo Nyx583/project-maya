@@ -40,16 +40,22 @@ def public_name(path: Path) -> str:
     return Path(path).name.removesuffix(".json")
 
 
-def find_config(root: Path, name) -> Path | None:
-    """The installed model's config a request names: its API name, with or without ":latest", .json, or the leading
-    "maya-"; None when nothing matches."""
+def find_config(root: Path, name, *, live_alias=None) -> Path | None:
+    """The installed model's config a request names: its API name, with or without ":latest", .json, the leading
+    "maya-", or the served model_name (the config's "model_name" - what OpenAI clients send in the model field);
+    None when nothing matches."""
     n = str(name or "").strip()
     n = n.removesuffix(":latest").removesuffix(".json")
     if not n or "/" in n or "\\" in n or n.startswith("."):
         return None
-    for p in models.config_paths(root):
-        stem = p.name.removesuffix(".json")
-        if n in (stem, stem.removeprefix("maya-")):
+    paths = models.config_paths(root)
+    for p in paths:
+        if n == public_name(p):
+            return p
+    if live_alias and n == live_alias[0]:
+        return Path(live_alias[1])
+    for p in paths:
+        if n == public_name(p).removeprefix("maya-"):
             return p
     return None
 

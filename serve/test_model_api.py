@@ -188,6 +188,20 @@ class Api(Served):
             s, body, _ = self.raw("POST", "/models/load", {"model": other})   # (llama.cpp's load names it too)
         self.assertEqual(s, 503)
 
+    def test_swap_on_request_in_place(self):
+        other = model_api.public_name(self.other)
+        msg = [{"role": "user", "content": "hi"}]
+        s, b = self.req("POST", "/api/chat", {"model": other, "messages": msg})
+        self.assertEqual(s, 409)                                 # (not started by maya.sh: cannot switch itself)
+        self.svc.enable_residency(mock.Mock(engine='mock', script=['</think>hello'], idle_unload=None,
+                                             gpu=None, tokenizer='missing', fit_max_tokens=False))
+        with mock.patch.object(Service, '_restart_into') as restart:
+            s, body, h = self.raw('POST','/api/chat',{'model':other,'messages':msg,'stream':False})
+            self.assertEqual(s, 200, body)
+            self.assertEqual(self.svc.config_path, str(self.other))
+            self.assertEqual(self.raw('POST','/models/load',{'model':other})[0], 200)
+            restart.assert_not_called()
+
     def test_delete_keeps_what_another_model_runs_from(self):
         l = glm_quant(self.d, "Maya-L")
         m = glm_quant(self.d, "Maya-L2", folder=l.parent / "GLM-5.3-Flash" / "Maya-L", pack_name="pack2")
