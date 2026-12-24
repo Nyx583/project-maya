@@ -20,10 +20,10 @@ Statuses: `done` (maya-qwen4moe has it: its flag, key or setting is in `src/qwen
 - ds4: 56 flags here, 54 in the plan.
 - hy4: 55 flags here, 48 in the plan.
 - distinct flags: 270 here, 264 in the plan.
-- docs/SETTINGS.md: 894 rows of its setting tables name a setting (ds4 276, hy4 140, ik2 83, ling 1, maya 241, mm3 45, shared 108); 1 more names none and is not an item (`Models page: Refusal ablation`). 785 of the rows name an environment variable, 98 a flag (both: 5), 16 only a config, request or GEN key. The plan says about 600 engine-setting rows: that is the rows naming a variable (785).
-- Branches on a family, an engine_kind or an engine's program name: maya.py 179, serve/server.py 21, serve/models.py 60.
+- docs/SETTINGS.md: 900 rows of its setting tables name a setting (ds4 276, hy4 140, ik2 83, ling 1, maya 241, mm3 45, shared 114); 1 more names none and is not an item (`Models page: Refusal ablation`). 791 of the rows name an environment variable, 98 a flag (both: 5), 16 only a config, request or GEN key. The plan says about 600 engine-setting rows: that is the rows naming a variable (791).
+- Branches on a family, an engine_kind or an engine's program name: maya.py 179, serve/server.py 23, serve/models.py 62.
 
-Rows: 124 (done 32, partial 23, planned 35, open 2, n/a 32).
+Rows: 125 (done 32, partial 24, planned 35, open 2, n/a 32).
 
 ## 2. The rows
 
@@ -121,6 +121,7 @@ Rows: 124 (done 32, partial 23, planned 35, open 2, n/a 32).
 | `prefill-gemm` | The prompt's GEMM backend and its tuning (mm3 --prefill-gemm blas\|hipblaslt\|auto, --prefill-tune; ling --prefill-block) | mm3, ling | planned: GPU backend (G12), 4.1 (our own quantised GEMM / GEMM kernels for the prompt) and 3B (HIP with hipBLASLt, optional) | - | - | shared code; the CUDA backend is not built yet (4.1-4.6) | shared code; the HIP backend is not built yet (4.1-4.6) | shared code; the SYCL backend is not built yet (4.7) | Linux: the CPU path; Windows: not built yet (2.5 OS layer, 4.8 compile gate) | - |
 | `prefill-lend` | The prompt path borrows expert-pool room (--prefill auto, MAYA_PREFILL_LEND_PCT); INFO prefill_batched | maya, ds4, hy4, ling | planned: GPU backend (G12), 3A (The prompt path borrows expert-pool room); --prefill here is the chunk size (row prefill-chunk), not GLM's room borrowing | - | - | shared code; the CUDA backend is not built yet (4.1-4.6) | shared code; the HIP backend is not built yet (4.1-4.6) | shared code; the SYCL backend is not built yet (4.7) | Linux: the CPU path; Windows: not built yet (2.5 OS layer, 4.8 compile gate) | - |
 | `prefix-reuse` | Prefix reuse between requests: the positions a prompt shares with the conversation's cache are not read again (DONE reused); maya's switch that turns reuse off so that every prompt is read from token 0 (MAYA_GLM_NO_REUSE) | maya, ds4, mm3, hy4, ik2, ling | partial: prefix reuse is built and reported (DONE reused; tests/qwen4moe/test_serve.cpp test_cache and the contract test) on the restore points of tests/qwen4moe/test_convo.cpp; a switch that turns reuse off for a cold measurement (GEN cold=1) is not built: 3A (Checks and measurements) | `code:src/qwen4moe/q4_serve.cpp:reused` | `tests/qwen4moe/test_serve.cpp`, `serve/test_qwen4moe_contract.py` | shared code; the CUDA backend is not built yet (4.1-4.6) | shared code; the HIP backend is not built yet (4.1-4.6) | shared code; the SYCL backend is not built yet (4.7) | Linux: the CPU path; Windows: not built yet (2.5 OS layer, 4.8 compile gate) | CI (ubuntu-latest) and Sun (CPU, x86-64); no GPU test yet (Step 9) |
+| `q4-helper-cold` | Opt-in Qwen4 cold expert helper with mutually measured GGUF identity and helper monitoring | - | partial: wire v5 and execution contract v1; off by default; exact-FD fs-verity single GGUF, fused F32 routed experts, repeatable trunk-only cold execution, one device and sequence, drafting off and zero RAM tier; unsupported identity/execution fails closed on helper, soft local lead fallback unless strict; FITQ, external assets, separate gate/up, hot mode and same-generation reattachment refused; native GPU parity and throughput remain unqualified | `--rhelper`, `--rhelper-serve`, `--rhelper-mode`, `env:MAYA_Q4_RHELPER`, `env:MAYA_Q4_RHELPER_SERVE`, `env:MAYA_Q4_RHELPER_MODE`, `env:MAYA_Q4_RHELPER_TIMEOUT_S`, `env:MAYA_Q4_RHELPER_STRICT`, `env:MAYA_Q4_RHELPER_JOB_TIMEOUT_MS`, `env:MAYA_Q4_RHELPER_VERITY`, `file:src/qwen4moe/q4_rhelper.h`, `file:src/qwen4moe/q4_rhelper_identity.h` | `tests/qwen4moe/test_rhelper_transport.cpp`, `tests/qwen4moe/test_rhelper_identity.cpp`, `tests/qwen4moe/test_rhelper_startup.cpp`, `tests/qwen4moe/test_verity.cpp`, `tests/qwen4moe/gpu/test_rhelper.cpp`, `tests/qwen4moe/gpu/test_rhelper_forward.cpp`, `tests/qwen4moe/gpu/test_rhelper_schedule.cpp`, `tests/qwen4moe/gpu/test_rhelper_status.cpp`, `tests/qwen4moe/cli/vision_device.cpp`, `serve/test_dashboard.py` | host transport implemented; needs maintainer coverage (no hardware) | host transport implemented; source compatibility check only; needs maintainer coverage (no hardware) | host transport implemented; Intel source-pass check only; needs maintainer coverage (no hardware) | Linux: real fs-verity scratch fixtures, subprocess IPC and CPU-emulated whole-forward tests; other OSes: helper refused (host syntax/stub probes only) | Linux CPU and width-32 GPU-kernel emulation; independent helper exec, live attachment and nonzero remote lookups asserted on tiny measured GGUF; singleton engine-order reserve and scalar/vector scratch-floor regressions; no native GPU coverage |
 | `quality-modes` | Quality measurements against a reference: --ppl, --kld (--kld-save, --kld-topk, --chunks), --score / --write-ref | ds4, mm3, hy4 | planned: GPU backend (G12) where the model is; 3A (--ppl and --kld on the real model in Step 8, against llama.cpp c1ba741d); D3: check modes may follow the merge | - | - | shared code; the CUDA backend is not built yet (4.1-4.6) | shared code; the HIP backend is not built yet (4.1-4.6) | shared code; the SYCL backend is not built yet (4.7) | Linux: the CPU path; Windows: not built yet (2.5 OS layer, 4.8 compile gate) | - |
 | `qwen4-tokenizer` | The tokenizer on the server's side: the qwen4 pre-tokenizer, the prompt memo (MAYA_PROMPT_MEMO) | ds4 | done | `file:serve/qwen4_tokenizer.py`, `code:serve/server.py:load_qwen4_tokenizer` | `serve/test_qwen4_tokenizer.py`, `serve/test_qwen4_tokenizer_load.py` | n/a (server side) | n/a (server side) | n/a (server side) | Linux: in CI (python job); Windows: not run for Qwen4 yet | Sun (CPU, x86-64) and CI (ubuntu-latest) |
 | `repeatable` | Repeatable greedy across requests and starts: lane parity (--lane-parity, --repeatable) | maya, ds4, ling | partial: --repeatable is accepted (q4_main.cpp says the CPU backend has one canonical path) and every CPU lane gives the same bits (tests/qwen4moe/test_cpu_lane.cpp, tests/qwen4moe/test_ref.cpp); lane parity between the CPU and the GPU lanes (--lane-parity) is GPU backend (G12), 3A | `--repeatable` | `tests/qwen4moe/test_cpu_lane.cpp`, `tests/qwen4moe/test_ref.cpp` | shared code; the CUDA backend is not built yet (4.1-4.6) | shared code; the HIP backend is not built yet (4.1-4.6) | shared code; the SYCL backend is not built yet (4.7) | Linux: the CPU path; Windows: not built yet (2.5 OS layer, 4.8 compile gate) | CI (ubuntu-latest) and Sun (CPU, x86-64); no GPU test yet (Step 9) |
@@ -645,7 +646,7 @@ A converted pack directory as the model (--pack)
 
 serve/models.py per family: the settings shown and applied, the choices, the description, the trained context, the pack, CONTEXT_TESTED - the GGUF read in place (pack_of), the trained context from its header with CONTEXT_TESTED and the contexts offered, the settings shown and applied as the engine's own flags, the choices, the description, what it runs from and what deleting it deletes, the drafting the config allows, and its catalog rows
 
-- Branches: 56 in `serve/models.py:_choices`, `serve/models.py:apply`, `serve/models.py:context_range`, `serve/models.py:delete_plan`, `serve/models.py:describe`, `serve/models.py:folder_size`, `serve/models.py:pack_of`, `serve/models.py:runs_from`, `serve/models.py:settings_of`, `serve/models.py:shown_settings`, `serve/models.py:trained_context_of`, `serve/models.py:vision_files`
+- Branches: 58 in `serve/models.py:_choices`, `serve/models.py:apply`, `serve/models.py:context_range`, `serve/models.py:delete_plan`, `serve/models.py:describe`, `serve/models.py:folder_size`, `serve/models.py:pack_of`, `serve/models.py:runs_from`, `serve/models.py:settings_of`, `serve/models.py:shown_settings`, `serve/models.py:trained_context_of`, `serve/models.py:vision_files`
 
 ### mtp-drafting
 
@@ -792,6 +793,12 @@ Prefix reuse between requests: the positions a prompt shares with the conversati
 
 - docs/SETTINGS.md: 9 rows: `MAYA_DS4_REPLY_REUSE`, `MAYA_GLM_NO_REUSE`, `MAYA_GLM_REPLY_REUSE`, `MAYA_HY4_REPLY_REUSE`, `MAYA_IK2_REPLY_REUSE`, `MAYA_LING_REPLY_REUSE`, `MAYA_MM3_REPLY_REUSE`, `MAYA_REPLY_REUSE_DEBUG`, `MAYA_REUSE_CHECK`
 
+### q4-helper-cold
+
+Opt-in Qwen4 cold expert helper with mutually measured GGUF identity and helper monitoring
+
+- docs/SETTINGS.md: 6 rows: `MAYA_Q4_RHELPER, MAYA_Q4_RHELPER_SERVE`, `MAYA_Q4_RHELPER_JOB_TIMEOUT_MS`, `MAYA_Q4_RHELPER_MODE`, `MAYA_Q4_RHELPER_STRICT`, `MAYA_Q4_RHELPER_TIMEOUT_S`, `MAYA_Q4_RHELPER_VERITY`
+
 ### quality-modes
 
 Quality measurements against a reference: --ppl, --kld (--kld-save, --kld-topk, --chunks), --score / --write-ref
@@ -868,7 +875,7 @@ The server's timing of an engine: a stalled engine, QUIT's wait, WRAP's, fair sl
 
 serve/server.py per family: the hot file of hy4, the --ctx rewrite of ling, child_env's measured files
 
-- Branches: 9 in `serve/server.py:<masked>Engine.__init__`, `serve/server.py:<masked>Engine.set_context`, `serve/server.py:Service._save_context`, `serve/server.py:Service.metrics`, `serve/server.py:child_env`, `serve/server.py:hy4_hot_file`
+- Branches: 11 in `serve/server.py:<masked>Engine.__init__`, `serve/server.py:<masked>Engine.set_context`, `serve/server.py:Service._save_context`, `serve/server.py:Service.metrics`, `serve/server.py:child_env`, `serve/server.py:hy4_hot_file`
 
 ### server-own
 
@@ -2630,6 +2637,12 @@ Each row of a setting table, by section: the names in its first cell, whose sett
 | `MAYA_Q4_GPU_PEER` | shared | layer-split |
 | `MAYA_Q4_RES16` | shared | prefill-gemm |
 | `MAYA_Q4_POOL_SPIN_US` | shared | cpu-threads |
+| `MAYA_Q4_RHELPER, MAYA_Q4_RHELPER_SERVE` | shared | q4-helper-cold |
+| `MAYA_Q4_RHELPER_VERITY` | shared | q4-helper-cold |
+| `MAYA_Q4_RHELPER_MODE` | shared | q4-helper-cold |
+| `MAYA_Q4_RHELPER_TIMEOUT_S` | shared | q4-helper-cold |
+| `MAYA_Q4_RHELPER_STRICT` | shared | q4-helper-cold |
+| `MAYA_Q4_RHELPER_JOB_TIMEOUT_MS` | shared | q4-helper-cold |
 
 #### NemoChonk Nano: repeatable mode (`--repeatable` / `MAYA_NC_REPEATABLE`)
 
@@ -2906,6 +2919,7 @@ Each test in `maya.py`, `serve/server.py`, `serve/models.py`, in the order of th
 | `maya.py` | `main` | `config_family(prev) == "hy4" [family]` | hy4 | launcher-setup |
 | `serve/server.py` | `hy4_hot_file` | `pack.name == "maya-hy4" [program]` | hy4 | server-family |
 | `serve/server.py` | `<masked>Engine.__init__` | `Path(str(exe)).stem.lower() == "maya-hy4" [program]` | hy4 | server-family |
+| `serve/server.py` | `<masked>Engine.set_context` | `models.family({"exe": str(exe)}) == "qwen4moe" [family]` | qwen4moe | server-family |
 | `serve/server.py` | `<masked>Engine.set_context` | `"--ctx" in args[:-1] and Path(str(exe)).name.startswith("maya-ling") [program]` | ling | server-family |
 | `serve/server.py` | `vision_plan` | `models.family(cfg) != "ik2" [family]` | ik2 | vision |
 | `serve/server.py` | `engine_args` | `len(gl) > 1 and models.family(cfg) in ("qwen4moe", "nemochonk") and cfg.get("backend") not in ("metal", "intel") [family]` | qwen4moe | layer-split |
@@ -2915,6 +2929,7 @@ Each test in `maya.py`, `serve/server.py`, `serve/models.py`, in the order of th
 | `serve/server.py` | `child_env` | `models.family(cfg) == "ik2" and "--drafting" in (cfg.get("args") or []) [family]` | ik2 | server-family |
 | `serve/server.py` | `child_env` | `models.family(cfg) == "qwen4moe" and "MAYA_Q4_DRAFT_IDS" not in env [family]` | qwen4moe | server-family |
 | `serve/server.py` | `speculation_modes` | `info.get("engine_kind") in ("ling", "nemochonk", "qwen4moe") and "spec" in info [engine_kind]` | ling, qwen4moe | drafting-mode |
+| `serve/server.py` | `Service._save_context` | `models.family(cfg) == "qwen4moe" [family]` | qwen4moe | server-family |
 | `serve/server.py` | `Service._save_context` | `"--ctx" in args[:-1] and models.family(cfg) == "ling" [family]` | ling | server-family |
 | `serve/server.py` | `Service.metrics` | `engine.get("engine_kind") == "nemochonk" [engine_kind]` | - | server-family |
 | `serve/server.py` | `Service._qwen4moe_guard` | `info.get("engine_kind") == "qwen4moe" [engine_kind]` | qwen4moe | server-apis |
@@ -2943,6 +2958,7 @@ Each test in `maya.py`, `serve/server.py`, `serve/models.py`, in the order of th
 | `serve/models.py` | `_choices` | `family(cfg) == "ik2" [family]` | ik2 | models-family |
 | `serve/models.py` | `_choices` | `family(cfg) == "qwen" [family]` | maya | models-family |
 | `serve/models.py` | `settings_of` | `family(cfg) in ("ling", "qwen4moe", "nemochonk") [family]` | ling, qwen4moe | models-family |
+| `serve/models.py` | `settings_of` | `family(cfg) == "qwen4moe" [family]` | qwen4moe | models-family |
 | `serve/models.py` | `settings_of` | `family(cfg) == "minimax" [family]` | mm3 | models-family |
 | `serve/models.py` | `settings_of` | `family(cfg) == "hy4" [family]` | hy4 | models-family |
 | `serve/models.py` | `settings_of` | `family(cfg) == "ling" [family]` | ling | models-family |
@@ -2958,6 +2974,7 @@ Each test in `maya.py`, `serve/server.py`, `serve/models.py`, in the order of th
 | `serve/models.py` | `apply` | `fam == "hy4" [family]` | hy4 | models-family |
 | `serve/models.py` | `apply` | `fam == "ik2" [family]` | ik2 | models-family |
 | `serve/models.py` | `apply` | `fam == "ling" [family]` | ling | models-family |
+| `serve/models.py` | `apply` | `fam == "qwen4moe" [family]` | qwen4moe | models-family |
 | `serve/models.py` | `apply` | `not isinstance(gpus, list) or not all(isinstance(g, int) and not isinstance(g, bool) and 0 <= g < 64 for g in gpus) or (not gpus and (fam not in ("qwen4moe", "nemochonk") or gpus_of(cfg))) [family]` | qwen4moe | models-family |
 | `serve/models.py` | `apply` | `fam not in ("minimax", "hy4", "ik2", "qwen4moe", "nemochonk", "ling") [family]` | hy4, ik2, ling, mm3, qwen4moe | models-family |
 | `serve/models.py` | `apply` | `fam == "qwen4moe" [family]` | qwen4moe | models-family |
@@ -2990,8 +3007,8 @@ Each test in `maya.py`, `serve/server.py`, `serve/models.py`, in the order of th
 
 What `src/qwen4moe` has now, found with the same patterns (a `done` row's names are looked up the same way).
 
-- Flags (92): `--ablate`, `--ablate-default`, `--ablate-layer`, `--ablate-scale`, `--backend`, `--backends`, `--bench-lane`, `--cal-file`, `--check-file`, `--chunks`, `--control-vector`, `--control-vector-layer-range`, `--control-vector-scaled`, `--cpu-threads`, `--ctx`, `--cvec-dir`, `--cvec-mode`, `--dflash`, `--dflash-tree`, `--draft`, `--draft-ids`, `--draft-model`, `--drafting`, `--dump-image`, `--dump-logits`, `--encode-image`, `--eos`, `--expert-cache`, `--gguf`, `--gpus`, `--greedy`, `--headers-only`, `--help`, `--ids`, `--ignore-cal`, `--info`, `--k`, `--kld`, `--kld-save`, `--kld-tokens`, `--kld-topk`, `--kv`, `--kv-capabilities`, `--kv-host-dma`, `--kv-host-register`, `--kv-kvarn-iters`, `--kv-prefetch`, `--kv-resident`, `--kv-streaming`, `--kv-tail`, `--kv-tail-tokens`, `--layer-split`, `--licence`, `--license`, `--manifest`, `--max-context`, `--min-p`, `--mmproj`, `--model`, `--mtp`, `--n-predict`, `--no-stop`, `--parallel`, `--parts`, `--parts-check`, `--ple`, `--ppl`, `--prefill`, `--prefill-chunk`, `--print-text`, `--profile`, `--prompt-cache`, `--prompt-ids`, `--recalibrate`, `--repeatable`, `--reserve-gb`, `--sampler-test`, `--seed`, `--serve`, `--shard`, `--size`, `--spec`, `--spec-min-p`, `--temperature`, `--template`, `--tokens`, `--top-k`, `--top-p`, `--v`, `--version`, `--vision-gpu`, `--vram-reserve-mib`
-- INFO / STAT keys (46): `ablate`, `ablate_default`, `arch`, `backend`, `context`, `cpu_threads`, `cvec`, `disk_gb`, `draft_acc`, `draft_ms`, `draft_off`, `draft_rounds`, `engine`, `engine_kind`, `eos`, `expert_slots`, `experts`, `gpus`, `image_end`, `image_start`, `image_token`, `kv`, `kv_cap`, `logit_bias`, `logprobs`, `lookup`, `ms_tok`, `mtp`, `path`, `ram_gb`, `ram_slots`, `spec`, `spec_min_p`, `starts`, `think_soft`, `tok_s`, `verify_ms`, `vision`, `vision_max_pixels`, `vision_merge`, `vision_min_pixels`, `vision_on`, `vision_patch`, `vram_gb`, `vram_slots`, `watchdog_s`
+- Flags (95): `--ablate`, `--ablate-default`, `--ablate-layer`, `--ablate-scale`, `--backend`, `--backends`, `--bench-lane`, `--cal-file`, `--check-file`, `--chunks`, `--control-vector`, `--control-vector-layer-range`, `--control-vector-scaled`, `--cpu-threads`, `--ctx`, `--cvec-dir`, `--cvec-mode`, `--dflash`, `--dflash-tree`, `--draft`, `--draft-ids`, `--draft-model`, `--drafting`, `--dump-image`, `--dump-logits`, `--encode-image`, `--eos`, `--expert-cache`, `--gguf`, `--gpus`, `--greedy`, `--headers-only`, `--help`, `--ids`, `--ignore-cal`, `--info`, `--k`, `--kld`, `--kld-save`, `--kld-tokens`, `--kld-topk`, `--kv`, `--kv-capabilities`, `--kv-host-dma`, `--kv-host-register`, `--kv-kvarn-iters`, `--kv-prefetch`, `--kv-resident`, `--kv-streaming`, `--kv-tail`, `--kv-tail-tokens`, `--layer-split`, `--licence`, `--license`, `--manifest`, `--max-context`, `--min-p`, `--mmproj`, `--model`, `--mtp`, `--n-predict`, `--no-stop`, `--parallel`, `--parts`, `--parts-check`, `--ple`, `--ppl`, `--prefill`, `--prefill-chunk`, `--print-text`, `--profile`, `--prompt-cache`, `--prompt-ids`, `--recalibrate`, `--repeatable`, `--reserve-gb`, `--rhelper`, `--rhelper-mode`, `--rhelper-serve`, `--sampler-test`, `--seed`, `--serve`, `--shard`, `--size`, `--spec`, `--spec-min-p`, `--temperature`, `--template`, `--tokens`, `--top-k`, `--top-p`, `--v`, `--version`, `--vision-gpu`, `--vram-reserve-mib`
+- INFO / STAT keys (50): `ablate`, `ablate_default`, `arch`, `backend`, `context`, `cpu_threads`, `cvec`, `disk_gb`, `draft_acc`, `draft_ms`, `draft_off`, `draft_rounds`, `engine`, `engine_kind`, `eos`, `expert_slots`, `experts`, `gpus`, `helper`, `helper_dead`, `helper_experts`, `helper_gb`, `image_end`, `image_start`, `image_token`, `kv`, `kv_cap`, `logit_bias`, `logprobs`, `lookup`, `ms_tok`, `mtp`, `path`, `ram_gb`, `ram_slots`, `spec`, `spec_min_p`, `starts`, `think_soft`, `tok_s`, `verify_ms`, `vision`, `vision_max_pixels`, `vision_merge`, `vision_min_pixels`, `vision_on`, `vision_patch`, `vram_gb`, `vram_slots`, `watchdog_s`
 - GEN keys (38): `ablate`, `backend`, `cold`, `cvec`, `engine`, `host`, `logit_bias`, `logprobs`, `lookup_trust`, `marks`, `min_p`, `model`, `penalty_freq`, `penalty_last_n`, `penalty_present`, `penalty_repeat`, `seed`, `shared`, `spec`, `spec_adapt`, `spec_cum`, `spec_min_p`, `spec_mtp`, `spec_n_min`, `starts`, `stop_ids`, `suffix_draft`, `tail`, `temperature`, `think_budget`, `think_dig`, `think_end`, `think_end_also`, `think_soft`, `think_stop`, `think_weak`, `top_k`, `top_p`
 
 ## 6. Plan section 3A against the rows
