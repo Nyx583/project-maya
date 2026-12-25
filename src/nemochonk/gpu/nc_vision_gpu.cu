@@ -14,12 +14,14 @@
 #include "nc_vision.h"
 #include "nc_model.h"
 #include "nc_quant.h"
+#include "nc_vision_vram.h"
 
 #include <cuda_runtime.h>
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <limits>
 #include <string>
@@ -624,19 +626,28 @@ bool nc_vision_encode_gpu(const mmproj & mp, const float * chw, int32_t width, i
             }
             overflow_bytes += sz;
         }
-        if (overflow_bytes > 0u) {
-            const size_t headroom = (size_t) 32u << 20;
-            size_t free_b = 0, total_b = 0;
-            const cudaError_t me = cudaMemGetInfo(&free_b, &total_b);
-            if (me == cudaSuccess && total_b > 0 && free_b < overflow_bytes + headroom) {
-                (void) cudaGetLastError();
-                err = "insufficient free VRAM (" + std::to_string(free_b >> 20) + " MiB free, need " +
-                      std::to_string((overflow_bytes + headroom + ((size_t) 1u << 20) - 1u) >> 20) + " MiB)";
-                return false;
-            }
-            if (me != cudaSuccess) {
-                (void) cudaGetLastError();
-            }
+        // Borrowed buffers need no new allocation, but the configured free-memory floor still applies.
+        const size_t need_bytes = overflow_bytes;
+        size_t headroom = 0;
+        if (!vision_keep_free_bytes(std::getenv("MAYA_NC_VISION_KEEP_FREE_MIB"), headroom)) {
+            err = "invalid MAYA_NC_VISION_KEEP_FREE_MIB (expected decimal MiB in [32, " +
+                  std::to_string(std::numeric_limits<size_t>::max() >> 20) + "])";
+            return false;
+        }
+        size_t free_b = 0, total_b = 0;
+        const cudaError_t me = cudaMemGetInfo(&free_b, &total_b);
+        // Unknown free memory cannot establish the configured floor; use CPU instead.
+        if (me != cudaSuccess || total_b == 0) {
+            (void) cudaGetLastError();
+            err = "unable to query free VRAM for GPU vision admission";
+            return false;
+        }
+        if (!vision_vram_admits(free_b, need_bytes, headroom)) {
+            (void) cudaGetLastError();
+            err = "insufficient free VRAM (" + std::to_string(free_b >> 20) + " MiB free, need " +
+                  std::to_string((need_bytes >> 20) + ((need_bytes & (((size_t) 1u << 20) - 1u)) != 0)) +
+                  " MiB for vision plus " + std::to_string(headroom >> 20) + " MiB kept free)";
+            return false;
         }
     }
 
